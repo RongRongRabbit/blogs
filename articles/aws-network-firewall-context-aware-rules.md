@@ -8,8 +8,8 @@ topics:
   - security
   - network
   - transitgateway
-published: false
-date: "2026-11-29"
+published: true
+date: "2026-11-30"
 ---
 
 ## はじめに
