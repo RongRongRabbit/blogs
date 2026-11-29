@@ -221,3 +221,13 @@ guardrails:
   label: guardrails
   permalink: /guardrails
   description: guardrails tag description
+
+network:
+  label: network
+  permalink: /network
+  description: network tag description
+
+transitgateway:
+  label: transitgateway
+  permalink: /transitgateway
+  description: transitgateway tag description
