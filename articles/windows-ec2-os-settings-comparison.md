@@ -22,7 +22,7 @@ OS内部の調査にはSSM Run Commandを利用することが多いですが、
 
 ## 本記事の対象者
 
-- Windows EC2のOS設定を、設計書との照合やセキュリティ点検のために確認したい方
+- EC2のOS設定をセキュリティ点検のために確認したい方
 - SSM Run CommandとInventoryで取得できる情報や、情報の鮮度の違いを知りたい方
 - 停止中のWindows EC2の設定を、EBSスナップショットから調査する方法を検討している方
 
@@ -58,7 +58,7 @@ CloudFormationを使用して、検証対象EC2と分析用EC2を構築しまし
 
 構築後、Fleet Managerから両方のEC2がSSMのマネージドノードとしてオンラインになっていることを確認します。
 
-![SSMマネージドノードの確認](/images/windows-ec2-os-settings-comparison/01-ssm-online.webp)
+![SSMマネージドノードの確認](/images/windows-ec2-os-settings-comparison/01-ssm-online.png)
 
 検証構成は以下のとおりです。
 
@@ -134,7 +134,7 @@ Get-LocalUser
 
 今回は複数の調査項目をまとめて取得し、JSON形式で結果を出力しました。
 
-![Run Commandによる取得結果](/images/windows-ec2-os-settings-comparison/02-run-command.webp)
+![Run Commandによる取得結果](/images/windows-ec2-os-settings-comparison/02-run-command.png)
 
 検証用の `SampleValue` は初期値の `1` となっています。
 
@@ -150,7 +150,7 @@ SSM Inventoryでは、あらかじめ収集対象を設定しておくことで�
 
 State Managerで `AWS-GatherSoftwareInventory` の関連付けを作成し、収集間隔を30分に設定しました。
 
-![Inventoryの関連付け設定](/images/windows-ec2-os-settings-comparison/03-inventory-association.webp)
+![Inventoryの関連付け設定](/images/windows-ec2-os-settings-comparison/03-inventory-association.png)
 
 Windowsレジストリの収集対象として、以下のパスと値の名前を指定します。
 
@@ -185,7 +185,7 @@ JSONで指定する場合はバックスラッシュのエスケープが必要�
 
 関連付けの実行後、Fleet Managerから対象EC2のインベントリを開き、インベントリタイプとして `AWS:WindowsRegistry` を選択します。
 
-![Windows Registry Inventoryの取得結果](/images/windows-ec2-os-settings-comparison/04-registry-inventory.webp)
+![Windows Registry Inventoryの取得結果](/images/windows-ec2-os-settings-comparison/04-registry-inventory.png)
 
 Run Commandと同様に、NLAの設定やNTPサーバ、Windows Timeサービスの起動設定、検証用の `SampleValue` を取得できました。
 
@@ -212,7 +212,7 @@ Inventoryは問い合わせのたびに対象OSから情報を取得する仕組
 
 今回はディスク上のデータの整合性を考慮し、検証対象EC2を停止してからルートボリュームのスナップショットを作成しました。
 
-![検証対象EC2の停止](/images/windows-ec2-os-settings-comparison/05-target-stopped.webp)
+![検証対象EC2の停止](/images/windows-ec2-os-settings-comparison/05-target-stopped.png)
 
 作業の流れは以下のとおりです。
 
@@ -246,7 +246,7 @@ Select-Object TimeCreated,ProviderName,Id,LevelDisplayName,Message |
 Format-List
 ```
 
-![ディスク署名の競合を示すイベントログ](/images/windows-ec2-os-settings-comparison/09-disk-signature-collision.webp)
+![ディスク署名の競合を示すイベントログ](/images/windows-ec2-os-settings-comparison/09-disk-signature-collision.png)
 
 `partmgr` のEvent ID 58が出力されており、Disk 0とDisk 1のディスク署名が重複していることが分かりました。
 
@@ -320,7 +320,7 @@ SYSTEMハイブについては、`Select\Current` の値を確認し、対応す
 
 今回はこれらの処理をスクリプト化し、分析用EC2のRun Commandから実行しました。
 
-![オフラインレジストリの取得結果](/images/windows-ec2-os-settings-comparison/14-offline-registry.webp)
+![オフラインレジストリの取得結果](/images/windows-ec2-os-settings-comparison/14-offline-registry.png)
 
 検証対象EC2が停止している状態でも、以下の情報を取得できました。
 
@@ -358,7 +358,7 @@ Set-ItemProperty `
 
 まず、Inventoryの再収集を実行する前に、取得結果を確認します。
 
-![再収集前のInventory](/images/windows-ec2-os-settings-comparison/17-inventory-before-refresh.webp)
+![再収集前のInventory](/images/windows-ec2-os-settings-comparison/17-inventory-before-refresh.png)
 
 OS上の値は変更されていますが、Inventoryでは引き続き変更前の値である `1` が表示されています。
 
@@ -366,7 +366,7 @@ OS上の値は変更されていますが、Inventoryでは引き続き変更前
 
 Run Commandを実行し、現在のOS内部の設定を確認します。
 
-![設定変更後のRun Command](/images/windows-ec2-os-settings-comparison/18-run-command-after-change.webp)
+![設定変更後のRun Command](/images/windows-ec2-os-settings-comparison/18-run-command-after-change.png)
 
 Run Commandでは、変更後の値である `2` を取得できました。
 
@@ -374,7 +374,7 @@ Run Commandでは、変更後の値である `2` を取得できました。
 
 設定変更前に取得したスナップショットから復元したボリュームを使用し、再度レジストリ値を確認します。
 
-![設定変更後のオフライン調査](/images/windows-ec2-os-settings-comparison/19-offline-registry-after-change.webp)
+![設定変更後のオフライン調査](/images/windows-ec2-os-settings-comparison/19-offline-registry-after-change.png)
 
 取得結果は `1` のままです。
 
@@ -392,7 +392,7 @@ aws ssm start-associations-once \
 
 関連付けの実行が完了し、Inventoryの取得結果が更新されたことを確認します。
 
-![再収集後のInventory](/images/windows-ec2-os-settings-comparison/20-inventory-after-refresh.webp)
+![再収集後のInventory](/images/windows-ec2-os-settings-comparison/20-inventory-after-refresh.png)
 
 再収集後は、変更後の値である `2` を取得できました。
 
@@ -437,11 +437,11 @@ sequenceDiagram
 
 | 調査項目 | Run Command | Inventory | EBSスナップショット |
 | --- | --- | --- | --- |
-| RDP設定 | 0 | 未取得 | 0 |
-| NLA設定 | 1 | 1 | 1 |
+| RDP設定 | 0（接続を禁止しない） | 未取得 | 0（接続を禁止しない） |
+| NLA設定 | 1（NLAを要求） | 1（NLAを要求） | 1（NLAを要求） |
 | NTPサーバ | 169.254.169.123,0x9 | 169.254.169.123,0x9 | 169.254.169.123,0x9 |
 | 時刻同期方式 | NTP | NTP | NTP |
-| Windows Time起動設定 | 2 | 2 | 2 |
+| Windows Time起動設定 | 2（自動起動） | 2（自動起動） | 2（自動起動） |
 | SampleValue | 1 | 1 | 1 |
 | OS情報 | Windows Server 2022 | AMI名 | Windows Server 2022 |
 | サービスの稼働状態 | 取得 | 今回未確認 | 現在の状態は取得不可 |
@@ -464,13 +464,15 @@ sequenceDiagram
 
 ## 考察
 
+## 考察
+
 ### 取得した設定値はいつの情報か
 
-今回の検証で特に印象的だったのは、設定変更後もInventoryやEBSスナップショットから変更前の値を取得できたことです。
+今回の検証では、OS上の設定を変更した後も、InventoryやEBSスナップショットからは変更前の値が取得されました。
 
-例えば、OS設計書で定義された期待値が `1` である場合、Inventoryの取得結果だけを使用して判定すると、実際の設定が `2` に変更されていても、設計書どおりと判断してしまう可能性があります。
+例えば、OS設計書に定義された期待値が `1` の場合、Inventoryの収集結果だけで判定すると、実際の設定が `2` に変更されていても、設計書どおりと判断してしまう可能性があります。
 
-設定確認を自動化する際には、取得した値だけでなく、その情報がいつ収集されたものなのかも確認しておく必要がありそうです。
+OS設定確認を自動化する際は、取得した値だけでなく、情報の収集時刻や更新状況も考慮する必要があります。
 
 ### 設定値と実際の稼働状態
 
@@ -496,11 +498,13 @@ Run Commandでは実行時の状態まで確認できますが、EBSスナップ
 
 今回は、SSM Run Command、SSM Inventory、EBSスナップショットを利用して、Windows EC2の内部設定を確認してみました。
 
-特に、Inventoryの標準機能で指定したレジストリ値を定期的に収集できる点や、停止中のEC2でもスナップショットから設定を確認できる点が興味深かったです。
+## まとめ
 
-また、同じ設定項目であっても、取得方法によって参照している時点が異なることを確認できました。
+今回は、SSM Run Command、SSM Inventory、EBSスナップショットを利用して、Windows EC2のOS内部設定を確認しました。
 
-今後は、これらの方法を組み合わせて、OS設計書に基づく設定確認やセキュリティ点検の自動化にも活用できないか検討していきたいと思います。
+Run Commandでは実行時の設定や稼働状態、Inventoryでは定期的に収集された設定情報、EBSスナップショットでは取得時点のディスク上の設定情報を確認できました。
+
+また、対象EC2が停止している状態でも、スナップショットを利用することでOS内部の設定を確認できました。
 
 本記事が、EC2のOS内部設定の確認方法を検討されている方の参考になれば幸いです。
 
