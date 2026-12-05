@@ -2,8 +2,14 @@
 title: "Windows EC2の内部設定をどこまで確認できるか？SSM Run Command・Inventory・EBSスナップショットの比較検証"
 emoji: "🔍"
 type: "tech"
-topics: ["aws", "ec2", "ssm", "windows", "security"]
+topics:
+  - aws
+  - ssm
+  - ec2
+  - windows
+  - security
 published: false
+date: "2026-12-06"
 ---
 
 ## はじめに
@@ -22,9 +28,9 @@ OS内部の調査にはSSM Run Commandを利用することが多いですが、
 
 ## 本記事の対象者
 
-- EC2のOS設定をセキュリティ点検のために確認したい方
+- EC2に直接ログインせずに、OS内部の設定を確認する方法を知りたい方
 - SSM Run CommandとInventoryで取得できる情報や、情報の鮮度の違いを知りたい方
-- 停止中のWindows EC2の設定を、EBSスナップショットから調査する方法を検討している方
+- 停止中のEC2の設定を、EBSスナップショットから調査する方法を検討している方
 
 ## 3つの調査方法
 
@@ -464,8 +470,6 @@ sequenceDiagram
 
 ## 考察
 
-## 考察
-
 ### 取得した設定値はいつの情報か
 
 今回の検証では、OS上の設定を変更した後も、InventoryやEBSスナップショットからは変更前の値が取得されました。
@@ -493,10 +497,6 @@ Run Commandでは実行時の状態まで確認できますが、EBSスナップ
 既存環境で定期的な設定確認を行うのであれば、まずはInventoryで取得できる情報を活用し、最新の状態や収集対象外の情報が必要な場合にRun Commandを使用する方法も考えられます。
 
 また、障害などにより対象EC2を起動できない場合には、EBSスナップショットを利用したオフライン調査も選択肢の一つになりそうです。
-
-## まとめ
-
-今回は、SSM Run Command、SSM Inventory、EBSスナップショットを利用して、Windows EC2の内部設定を確認してみました。
 
 ## まとめ
 
