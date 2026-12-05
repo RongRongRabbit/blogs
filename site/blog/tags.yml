@@ -231,3 +231,13 @@ transitgateway:
   label: transitgateway
   permalink: /transitgateway
   description: transitgateway tag description
+
+ssm:
+  label: ssm
+  permalink: /ssm
+  description: ssm tag description
+
+windows:
+  label: windows
+  permalink: /windows
+  description: windows tag description
