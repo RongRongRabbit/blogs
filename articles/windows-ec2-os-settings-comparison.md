@@ -8,7 +8,7 @@ topics:
   - ec2
   - windows
   - security
-published: false
+published: true
 date: "2026-12-06"
 ---
 
@@ -281,9 +281,7 @@ EBSボリュームIDとディスクのシリアル番号を照合し、復元し
 オンライン化してドライブ文字を確認した後、復元ディスクを読み取り専用に設定しました。
 
 :::message alert
-ディスクを操作する際は、必ず復元したボリュームであることを確認してください。分析用EC2のシステムディスクを誤って操作しないよう注意が必要です。
-
-今回はオンライン化の過程で書き込み可能な状態を経由しているため、調査開始から終了までディスクが完全に無変更であることを保証するものではありません。
+ディスクを操作する際は、必ず復元したボリュームであることを確認する必要があり、分析用EC2のシステムディスクを誤って操作しないよう注意が必要です。
 :::
 
 Windowsのレジストリ情報は、ディスク上のハイブファイルに保存されています。
@@ -423,18 +421,25 @@ aws ssm start-associations-once \
 ```mermaid
 sequenceDiagram
     participant O as 対象OS
+    participant R as Run Command
     participant I as Inventory
-    participant S as Snapshot
+    participant S as EBS Snapshot
 
-    Note over O,S: 初期値：1
-    O->>I: 値1を収集
-    O->>S: 値1を保存
+    Note over O: SampleValue = 1
+    R->>O: 設定確認
+    O-->>R: 1
+    O->>I: 1
+    O->>S: 1
 
-    Note over O: 設定値を2に変更
-    Note over I,S: 値1を保持
+    Note over O: SampleValue = 2
+    R->>O: 設定確認
+    O-->>R: 2
+    Note over I: 1
+    Note over S: 1
 
-    O->>I: 再収集により値2へ更新
-    Note over S: 値1を保持
+    O->>I: 再収集
+    Note over I: 2
+    Note over S: 1
 ```
 
 ### 調査項目別の取得結果
