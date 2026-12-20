@@ -1,0 +1,7 @@
+[
+  {"Path":"HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server","Recursive":false,"ValueNames":["fDenyTSConnections"]},
+  {"Path":"HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp","Recursive":false,"ValueNames":["UserAuthentication"]},
+  {"Path":"HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\W32Time\\Parameters","Recursive":false,"ValueNames":["NtpServer","Type"]},
+  {"Path":"HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\W32Time","Recursive":false,"ValueNames":["Start"]},
+  {"Path":"HKEY_LOCAL_MACHINE\\SOFTWARE\\OSComparisonLab","Recursive":false,"ValueNames":["SampleValue"]}
+]

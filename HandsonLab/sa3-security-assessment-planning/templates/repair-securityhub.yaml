@@ -1,0 +1,13 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: SA3 isolated lab - enable Security Hub CSPM in a previously unsubscribed account.
+Resources:
+  LabHub:
+    Type: AWS::SecurityHub::Hub
+    Properties:
+      EnableDefaultStandards: false
+      AutoEnableControls: true
+      Tags:
+        Project: sa3-isolated-lab
+Outputs:
+  HubArn:
+    Value: !Ref LabHub

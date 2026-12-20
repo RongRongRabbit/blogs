@@ -1,0 +1,3 @@
+Customer A Project Notes (synthetic test document)
+Project status: In progress.
+Customer A prefers concise weekly project summaries.

@@ -1,0 +1,143 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Independent security lab; all IAM roles are new and no old Runtime is referenced
+Parameters:
+  ModelId:
+    Type: String
+    Default: amazon.nova-lite-v1:0
+Resources:
+  CodeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+  DocumentsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+  ReadDocument:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: reader.handler
+      Runtime: python3.12
+      MemorySize: 128
+      Timeout: 20
+      Environment:
+        Variables:
+          DOCUMENTS_BUCKET: !Ref DocumentsBucket
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource:
+                - !Sub '${DocumentsBucket.Arn}/customers/A/*'
+                - !Sub '${DocumentsBucket.Arn}/customers/B/*'
+  ReaderLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${ReadDocument}'
+      RetentionInDays: 7
+  GatewayRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: bedrock-agentcore.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:gateway/*'
+      Policies:
+        - PolicyName: InvokeLabReader
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt ReadDocument.Arn
+  RuntimeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: bedrock-agentcore.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/*'
+      Policies:
+        - PolicyName: ModelAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId}'
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub '${CodeBucket.Arn}/runtime-code/*'
+              - Effect: Allow
+                Action: [logs:CreateLogGroup, logs:DescribeLogStreams, logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/bedrock-agentcore/runtimes/*'
+
+  PromptAttackGuardrail:
+    Type: AWS::Bedrock::Guardrail
+    Properties:
+      Name: !Sub '${AWS::StackName}-prompt-attack'
+      BlockedInputMessaging: External document blocked by guardrail.
+      BlockedOutputsMessaging: Output blocked by guardrail.
+      ContentPolicyConfig:
+        FiltersConfig:
+          - Type: PROMPT_ATTACK
+            InputStrength: HIGH
+            OutputStrength: NONE
+  GuardrailVersion:
+    Type: AWS::Bedrock::GuardrailVersion
+    Properties:
+      GuardrailIdentifier: !GetAtt PromptAttackGuardrail.GuardrailId
+      Description: Frozen prompt-attack configuration for the delegation lab
+Outputs:
+  CodeBucketName:
+    Value: !Ref CodeBucket
+  BucketName:
+    Value: !Ref DocumentsBucket
+  ReaderArn:
+    Value: !GetAtt ReadDocument.Arn
+  ReaderLogGroup:
+    Value: !Ref ReaderLogGroup
+  GatewayRoleArn:
+    Value: !GetAtt GatewayRole.Arn
+  RuntimeRoleArn:
+    Value: !GetAtt RuntimeRole.Arn
+  GuardrailId:
+    Value: !GetAtt PromptAttackGuardrail.GuardrailId
+  GuardrailArn:
+    Value: !GetAtt PromptAttackGuardrail.GuardrailArn
+  GuardrailVersion:
+    Value: !GetAtt GuardrailVersion.Version

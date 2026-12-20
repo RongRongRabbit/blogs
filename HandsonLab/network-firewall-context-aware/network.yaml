@@ -1,0 +1,252 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Disposable single-AZ TGW Network Firewall context lab (base, server and firewall).
+Parameters:
+  Az:
+    Type: AWS::EC2::AvailabilityZone::Name
+  AzId:
+    Type: String
+    Description: Availability Zone ID for TGW-attached Network Firewall
+  Ami:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  CreateContextRole:
+    Type: String
+    Default: 'yes'
+    AllowedValues: ['yes', 'no']
+Conditions:
+  MakeRole: !Equals [!Ref CreateContextRole, 'yes']
+Resources:
+  ClientVpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.10.0.0/16
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-client'}]
+  ServerVpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/16
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-server'}]
+  ClientSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref ClientVpc
+      AvailabilityZone: !Ref Az
+      CidrBlock: 10.10.1.0/24
+      MapPublicIpOnLaunch: false
+  ServerSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref ServerVpc
+      AvailabilityZone: !Ref Az
+      CidrBlock: 10.20.1.0/24
+      MapPublicIpOnLaunch: false
+  ProdSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Lab prod classification
+      VpcId: !Ref ClientVpc
+      SecurityGroupEgress: [{IpProtocol: tcp, FromPort: 8080, ToPort: 8080, CidrIp: 10.20.1.10/32}]
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-prod-sg'}]
+  DevSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Lab dev classification (same egress as prod)
+      VpcId: !Ref ClientVpc
+      SecurityGroupEgress: [{IpProtocol: tcp, FromPort: 8080, ToPort: 8080, CidrIp: 10.20.1.10/32}]
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-dev-sg'}]
+  ServerSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Lab HTTP only
+      VpcId: !Ref ServerVpc
+      SecurityGroupIngress: [{IpProtocol: tcp, FromPort: 8080, ToPort: 8080, CidrIp: 10.10.1.0/24}]
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref Ami
+      InstanceType: t3.micro
+      SubnetId: !Ref ServerSubnet
+      PrivateIpAddress: 10.20.1.10
+      SecurityGroupIds: [!Ref ServerSG]
+      MetadataOptions: {HttpTokens: required}
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-server'}]
+      UserData: !Base64 |
+        #!/bin/bash
+        set -eu
+        mkdir -p /opt/lab
+        echo 'LAB_HTTP_OK' > /opt/lab/index.html
+        cat > /etc/systemd/system/lab-http.service <<'UNIT'
+        [Unit]
+        Description=Lab HTTP server
+        After=network-online.target
+        [Service]
+        ExecStart=/usr/bin/python3 -m http.server 8080 --bind 0.0.0.0 --directory /opt/lab
+        Restart=always
+        [Install]
+        WantedBy=multi-user.target
+        UNIT
+        systemctl daemon-reload
+        systemctl enable --now lab-http.service
+        echo LAB_SERVER_STARTED > /dev/console
+  TGW:
+    Type: AWS::EC2::TransitGateway
+    Properties:
+      DefaultRouteTableAssociation: disable
+      DefaultRouteTablePropagation: disable
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-tgw'}]
+  ClientAttachment:
+    Type: AWS::EC2::TransitGatewayAttachment
+    Properties:
+      TransitGatewayId: !Ref TGW
+      VpcId: !Ref ClientVpc
+      SubnetIds: [!Ref ClientSubnet]
+  ServerAttachment:
+    Type: AWS::EC2::TransitGatewayAttachment
+    Properties:
+      TransitGatewayId: !Ref TGW
+      VpcId: !Ref ServerVpc
+      SubnetIds: [!Ref ServerSubnet]
+  ClientRT:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref ClientVpc}
+  ServerRT:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref ServerVpc}
+  ClientSubnetAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref ClientSubnet, RouteTableId: !Ref ClientRT}
+  ServerSubnetAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref ServerSubnet, RouteTableId: !Ref ServerRT}
+  ClientRoute:
+    Type: AWS::EC2::Route
+    DependsOn: ClientAttachment
+    Properties: {RouteTableId: !Ref ClientRT, DestinationCidrBlock: 10.20.0.0/16, TransitGatewayId: !Ref TGW}
+  ServerRoute:
+    Type: AWS::EC2::Route
+    DependsOn: ServerAttachment
+    Properties: {RouteTableId: !Ref ServerRT, DestinationCidrBlock: 10.10.0.0/16, TransitGatewayId: !Ref TGW}
+  PreRT:
+    Type: AWS::EC2::TransitGatewayRouteTable
+    Properties:
+      TransitGatewayId: !Ref TGW
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-pre'}]
+  PostRT:
+    Type: AWS::EC2::TransitGatewayRouteTable
+    Properties:
+      TransitGatewayId: !Ref TGW
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-post'}]
+  ClientPre:
+    Type: AWS::EC2::TransitGatewayRouteTableAssociation
+    Properties: {TransitGatewayAttachmentId: !Ref ClientAttachment, TransitGatewayRouteTableId: !Ref PreRT}
+  ServerPre:
+    Type: AWS::EC2::TransitGatewayRouteTableAssociation
+    Properties: {TransitGatewayAttachmentId: !Ref ServerAttachment, TransitGatewayRouteTableId: !Ref PreRT}
+  PostClient:
+    Type: AWS::EC2::TransitGatewayRoute
+    Properties: {TransitGatewayAttachmentId: !Ref ClientAttachment, TransitGatewayRouteTableId: !Ref PostRT, DestinationCidrBlock: 10.10.0.0/16}
+  PostServer:
+    Type: AWS::EC2::TransitGatewayRoute
+    Properties: {TransitGatewayAttachmentId: !Ref ServerAttachment, TransitGatewayRouteTableId: !Ref PostRT, DestinationCidrBlock: 10.20.0.0/16}
+  ContextRole:
+    Type: AWS::IAM::Role
+    Condition: MakeRole
+    Properties:
+      RoleName: NetworkFirewallContextStoreReadOnly
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: network-firewall.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ContextRead
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [networkmanager:GetContextStoreAssociation, networkmanager:GetContextVersion, networkmanager:ListContexts, networkmanager:ListContextChanges]
+                Resource: '*'
+  RuleGroup:
+    Type: AWS::NetworkFirewall::RuleGroup
+    Properties:
+      RuleGroupName: !Sub '${AWS::StackName}-rules'
+      Type: STATEFUL
+      Capacity: 100
+      Tags:
+        - Key: HandsonLab
+          Value: network-firewall-context-aware
+      RuleGroup:
+        StatefulRuleOptions: {RuleOrder: STRICT_ORDER}
+        RulesSource:
+          RulesString: 'alert tcp any any -> 10.20.1.10 8080 (msg:"LAB_BASELINE"; sid:1001; rev:1;)'
+  Policy:
+    Type: AWS::NetworkFirewall::FirewallPolicy
+    Properties:
+      FirewallPolicyName: !Sub '${AWS::StackName}-policy'
+      FirewallPolicy:
+        StatelessDefaultActions: ['aws:forward_to_sfe']
+        StatelessFragmentDefaultActions: ['aws:forward_to_sfe']
+        StatefulEngineOptions: {RuleOrder: STRICT_ORDER}
+        StatefulRuleGroupReferences:
+          - ResourceArn: !Ref RuleGroup
+            Priority: 10
+  Firewall:
+    Type: AWS::NetworkFirewall::Firewall
+    Properties:
+      FirewallName: !Sub '${AWS::StackName}-fw'
+      FirewallPolicyArn: !Ref Policy
+      TransitGatewayId: !Ref TGW
+      AvailabilityZoneMappings: [{AvailabilityZone: !Ref AzId}]
+      DeleteProtection: false
+      FirewallPolicyChangeProtection: false
+      AvailabilityZoneChangeProtection: false
+  FirewallPost:
+    Type: AWS::EC2::TransitGatewayRouteTableAssociation
+    Properties:
+      TransitGatewayAttachmentId: !GetAtt Firewall.TransitGatewayAttachmentId
+      TransitGatewayRouteTableId: !Ref PostRT
+  PreClient:
+    Type: AWS::EC2::TransitGatewayRoute
+    DependsOn: FirewallPost
+    Properties:
+      TransitGatewayAttachmentId: !GetAtt Firewall.TransitGatewayAttachmentId
+      TransitGatewayRouteTableId: !Ref PreRT
+      DestinationCidrBlock: 10.10.0.0/16
+  PreServer:
+    Type: AWS::EC2::TransitGatewayRoute
+    DependsOn: FirewallPost
+    Properties:
+      TransitGatewayAttachmentId: !GetAtt Firewall.TransitGatewayAttachmentId
+      TransitGatewayRouteTableId: !Ref PreRT
+      DestinationCidrBlock: 10.20.0.0/16
+  AlertLog:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub '/aws/network-firewall/${AWS::StackName}/alert', RetentionInDays: 1}
+  FlowLog:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub '/aws/network-firewall/${AWS::StackName}/flow', RetentionInDays: 1}
+  Logging:
+    Type: AWS::NetworkFirewall::LoggingConfiguration
+    Properties:
+      FirewallArn: !Ref Firewall
+      LoggingConfiguration:
+        LogDestinationConfigs:
+          - LogType: ALERT
+            LogDestinationType: CloudWatchLogs
+            LogDestination: {logGroup: !Ref AlertLog}
+          - LogType: FLOW
+            LogDestinationType: CloudWatchLogs
+            LogDestination: {logGroup: !Ref FlowLog}
+Outputs:
+  ClientSubnet: {Value: !Ref ClientSubnet}
+  ProdSG: {Value: !Ref ProdSG}
+  DevSG: {Value: !Ref DevSG}
+  TGW: {Value: !Ref TGW}
+  TGWArn: {Value: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:transit-gateway/${TGW}'}
+  FirewallArn: {Value: !Ref Firewall}
+  RuleGroupArn: {Value: !Ref RuleGroup}
+  PreRT: {Value: !Ref PreRT}
+  PostRT: {Value: !Ref PostRT}
+  AlertLog: {Value: !Ref AlertLog}
+  FlowLog: {Value: !Ref FlowLog}

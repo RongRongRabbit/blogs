@@ -1,0 +1,10 @@
+{
+  "organization_id": "o-REPLACE_ME",
+  "account_id": "111111111111",
+  "deploy_profile": "sa3-lab-deploy",
+  "operator_profile": "sa3-lab-agent",
+  "trusted_principal_arn": "arn:aws:iam::111111111111:role/REPLACE_ME",
+  "region": "ap-northeast-1",
+  "release": "v1.0.0",
+  "dependency_cutoff": "2026-10-21T00:00:00Z"
+}
