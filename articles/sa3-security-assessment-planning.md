@@ -2,13 +2,19 @@
 title: "AWS Security Architect Agentを検証する ― SRA準拠チェックは「判定」から「実装計画」へ進化したのか"
 emoji: "🛡️"
 type: "tech"
-topics: ["aws", "security", "bedrock", "mcp", "kiro"]
-published: false
+topics:
+  - aws
+  - security
+  - bedrock
+  - mcp
+  - kiro
+published: true
+date: "2026-12-20"
 ---
 
 ## はじめに
 
-2026年12月、AWSから [Security Architect Agent for AWS（SA3）](https://aws.amazon.com/blogs/security/introducing-security-architect-agent-for-aws-an-mcp-server-for-aws-sra-alignment/) が公開されました。
+2026年12月、AWSから [Security Architect Agent for AWS（SA3）](https://aws.amazon.com/jp/blogs/news/introducing-security-architect-agent-for-aws-an-mcp-server-for-aws-sra-alignment/) が公開されました。
 
 AWS SRA（Security Reference Architecture）に基づくセキュリティ評価に加え、評価結果をもとに実装計画の策定まで支援するMCP Serverです。
 
@@ -79,6 +85,9 @@ https://github.com/awslabs/security-architect-agent
 aws securityhub describe-hub --region ap-northeast-1
 ```
 
+![Security Hub CSPMの有効化前のAWS CLI実行結果](/images/sa3-security-assessment-planning/02-securityhub-before.png)
+*図2：Security Hub CSPMが未有効化であることをAWS CLIで確認。*
+
 実行結果は `InvalidAccessException` で、アカウントがAWS Security Hub CSPMに登録されていない旨のメッセージが返されました。
 
 この状態でTier 1のSA3をKiroから利用し、セキュリティ評価を実施します。
@@ -114,7 +123,7 @@ Tier 1の評価結果をもとに、AWS SRAのガイダンスを根拠とした�
 しかし、Knowledge Base IDが未設定のため、以下の警告が出力されました。
 
 ![Knowledge Base未構成時の警告](/images/sa3-security-assessment-planning/07-tier1-plan-limitation.png)
-*図2：Knowledge Base未構成時の機能制限。*
+*図3：Knowledge Base未構成時の機能制限。*
 
 `SRA_KNOWLEDGE_BASE_ID` が未設定の場合、ガイダンスの検索や `sra_save_user_stories` による実装計画の保存は利用できません。
 
@@ -135,7 +144,7 @@ AWSリソースの設定変更は行わず、実装計画の保存のみを行�
 今回は、29件の指摘事項に対して6つのEpic、13のUser Storyからなる計画が生成されました。ドライランで計画の内容を確認し、保存を承認した結果、`.sra/user-stories.json` が作成されました。
 
 ![実装計画の保存結果](/images/sa3-security-assessment-planning/09-tier2-implementation-plan.png)
-*図3：Knowledge Base構成後の実装計画の保存結果（抜粋）。*
+*図4：Knowledge Base構成後の実装計画の保存結果（抜粋）。*
 
 生成されたJSONには、単なる改善タスクの一覧だけでなく、以下のような情報が含まれていました。
 
@@ -197,7 +206,7 @@ AWSリソースの設定変更は行わず、実装計画の保存のみを行�
 今回は、Security Hub CSPM本体のみをCloudFormationで有効化し、セキュリティスタンダードの登録は行いませんでした。変更前後の設定情報をAWS APIから取得し、検証用スクリプトで比較します。
 
 ![AWS APIで取得した設定情報の差分](/images/sa3-security-assessment-planning/11-aws-configuration-diff.png)
-*図4：Security Hub CSPMの有効化前後の設定差分。*
+*図5：Security Hub CSPMの有効化前後の設定差分。*
 
 `NOT_SUBSCRIBED` から `ENABLED` に変化したことを確認できました。
 
@@ -208,7 +217,7 @@ AWSリソースの設定変更は行わず、実装計画の保存のみを行�
 前回の評価結果と実装計画を保存したうえで、同じAWS環境を再評価し、変更前後の評価結果と改善措置の差分をMarkdownで出力しました。
 
 ![Security Hub CSPM有効化後の再評価結果](/images/sa3-security-assessment-planning/12-reassessment-result.png)
-*図5：判定結果とcurrent_stateの変化。*
+*図6：判定結果とcurrent_stateの変化。*
 
 今回、特に着目したのは以下の2項目です。
 
@@ -303,7 +312,7 @@ SA3の価値は、単に判定をAIに置き換えることではなく、評価
 
 ## 参考資料
 
-- [Introducing Security Architect Agent for AWS: An MCP server for AWS SRA alignment](https://aws.amazon.com/blogs/security/introducing-security-architect-agent-for-aws-an-mcp-server-for-aws-sra-alignment/)
-- [Security Architect Agent for AWS — GitHub](https://github.com/awslabs/security-architect-agent)
-- [AWS Security Reference Architecture](https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture/introduction.html)
-- [AWS CLI — describe-hub](https://docs.aws.amazon.com/cli/latest/reference/securityhub/describe-hub.html)
+- [Security Architect Agent for AWS（SA3）の紹介：AWS SRAに沿ったセキュリティ設計を支援するMCPサーバー](https://aws.amazon.com/jp/blogs/news/introducing-security-architect-agent-for-aws-an-mcp-server-for-aws-sra-alignment/)
+- [Security Architect Agent for AWS 公式リポジトリ](https://github.com/awslabs/security-architect-agent)
+- [AWS セキュリティリファレンスアーキテクチャ（AWS SRA）](https://docs.aws.amazon.com/ja_jp/prescriptive-guidance/latest/security-reference-architecture/introduction.html)
+- [AWS CLI コマンドリファレンス：describe-hub](https://docs.aws.amazon.com/cli/latest/reference/securityhub/describe-hub.html)
