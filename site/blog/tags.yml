@@ -241,3 +241,13 @@ windows:
   label: windows
   permalink: /windows
   description: windows tag description
+
+mcp:
+  label: mcp
+  permalink: /mcp
+  description: mcp tag description
+
+kiro:
+  label: kiro
+  permalink: /kiro
+  description: kiro tag description
