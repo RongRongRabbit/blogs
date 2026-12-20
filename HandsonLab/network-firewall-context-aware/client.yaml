@@ -1,0 +1,58 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Disposable probe client; writes fresh HTTP probe results to EC2 console.
+Parameters:
+  SubnetId: {Type: AWS::EC2::Subnet::Id}
+  GroupIds: {Type: 'List<AWS::EC2::SecurityGroup::Id>'}
+  ClientIp:
+    Type: String
+    Default: 10.10.1.10
+    AllowedValues: [10.10.1.10, 10.10.1.20]
+  Ami:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+Resources:
+  Client:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref Ami
+      InstanceType: t3.micro
+      SubnetId: !Ref SubnetId
+      PrivateIpAddress: !Ref ClientIp
+      SecurityGroupIds: !Ref GroupIds
+      MetadataOptions: {HttpTokens: required}
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-probe'}]
+      UserData: !Base64 |
+        #!/bin/bash
+        cat > /usr/local/bin/lab-probe <<'SCRIPT'
+        #!/bin/bash
+        while true; do
+          stamp=$(date -u +%FT%TZ)
+          ip=$(hostname -I | awk '{print $1}')
+          result=$(curl --noproxy '*' --connect-timeout 3 --max-time 5 -fsS http://10.20.1.10:8080/ 2>&1)
+          rc=$?
+          if [ "$rc" = 0 ] && [ "$result" = LAB_HTTP_OK ]; then
+            echo "$stamp LAB_PROBE src=$ip result=PASS"
+          else
+            echo "$stamp LAB_PROBE src=$ip result=FAIL curl_rc=$rc"
+          fi
+          sleep 10
+        done
+        SCRIPT
+        chmod +x /usr/local/bin/lab-probe
+        cat > /etc/systemd/system/lab-probe.service <<'UNIT'
+        [Unit]
+        Description=Lab probe
+        After=network-online.target
+        [Service]
+        ExecStart=/usr/local/bin/lab-probe
+        StandardOutput=journal+console
+        StandardError=journal+console
+        Restart=always
+        [Install]
+        WantedBy=multi-user.target
+        UNIT
+        systemctl daemon-reload
+        systemctl enable --now lab-probe.service
+Outputs:
+  InstanceId: {Value: !Ref Client}
+  ClientIp: {Value: !Ref ClientIp}

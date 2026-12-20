@@ -1,0 +1,14 @@
+evidence/
+.env
+__pycache__/
+*.pyc
+*.json
+send_test_logs.py
+send_batch_logs.py
+# Local generated scripts and policies
+trust-logs.json
+trust-cloudwatch.json
+policy-query.json
+policy-logline.json
+log-alarm-error.json
+log-alarm-batch-*.json

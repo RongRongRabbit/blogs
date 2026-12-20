@@ -1,0 +1,22 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Compliant Security Group example for OPA policy testing
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+
+Resources:
+  RestrictedSshSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow SSH only from a specified administrator address
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - Description: Administrator SSH
+          IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: 203.0.113.10/32
+      Tags:
+        - Key: Name
+          Value: opa-poc-compliant-sg

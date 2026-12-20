@@ -1,0 +1,5 @@
+# クリーンアップ
+
+Clientスタックを先に削除します。手動作成したContext StoreとTGW/Firewallの関連付けを解除し、登録したTGWをNetwork Managerから登録解除して専用Context Store・Global Networkを削除します。その後networkスタックを削除し、残存ログやサービス側の依存関係を確認します。
+
+今回作成したリソースのIDと所有範囲を確認してから削除します。元の実験環境や既存共有リソースを削除しないでください。ローカルの証跡はGit管理対象外です。

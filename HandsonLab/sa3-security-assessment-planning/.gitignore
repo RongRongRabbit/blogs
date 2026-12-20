@@ -1,0 +1,14 @@
+# 個人設定・AWS環境の情報・生成ファイル
+config.json
+config
+.env
+.env.*
+!.env.example
+upstream/
+evidence/
+agent-workspace/
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+__MACOSX/

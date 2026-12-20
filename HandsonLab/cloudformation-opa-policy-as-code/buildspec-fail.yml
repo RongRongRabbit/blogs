@@ -1,0 +1,30 @@
+version: 0.2
+
+env:
+  variables:
+    CONFTEST_VERSION: "0.70.1"
+
+phases:
+  install:
+    commands:
+      - cd "$CODEBUILD_SRC_DIR/HandsonLab/cloudformation-opa-policy-as-code"
+      - python3 -m pip install --disable-pip-version-check cfn-lint
+      - export PATH="$(python3 -m site --user-base)/bin:$PATH"
+      - export CONFTEST_ARCHIVE="conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+      - curl --fail --location --silent --show-error --output "${CONFTEST_ARCHIVE}" "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/${CONFTEST_ARCHIVE}"
+      - curl --fail --location --silent --show-error --output checksums.txt "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/checksums.txt"
+      - sha256sum --check --ignore-missing checksums.txt
+      - tar --no-same-owner -xzf "${CONFTEST_ARCHIVE}" conftest
+      - install conftest /usr/local/bin/conftest
+      - conftest --version
+  pre_build:
+    commands:
+      - cd "$CODEBUILD_SRC_DIR/HandsonLab/cloudformation-opa-policy-as-code"
+      - export PATH="$(python3 -m site --user-base)/bin:$PATH"
+      - cfn-lint templates/*.yaml
+  build:
+    commands:
+      - cd "$CODEBUILD_SRC_DIR/HandsonLab/cloudformation-opa-policy-as-code"
+      - conftest verify --policy policy
+      - conftest test templates/noncompliant.yaml --policy policy
+      - echo "Policy checks passed. The deployment stage may continue."

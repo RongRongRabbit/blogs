@@ -1,0 +1,5 @@
+# クリーンアップ
+
+構築時と同じプロファイルを使用し、`aws sts get-caller-identity`でアカウントを確認します。lab_memory_state.jsonのmemoryIdとcreatedByLabを確認します。`python src/memory_lab.py cleanup --confirm <今回のMemory ID>`で対象の削除を要求します。削除は非同期のため、退避されたstateを保持し、コンソールで今回のMemoryが削除完了したことを確認してください。実験専用Guardrailはコンソールで不要なバージョンを含めて別途削除します。共有Guardrailは削除しません。
+
+今回作成したリソースのIDと所有範囲を確認してから削除します。元の実験環境や既存共有リソースを削除しないでください。ローカルの証跡はGit管理対象外です。

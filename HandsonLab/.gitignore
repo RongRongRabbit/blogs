@@ -1,0 +1,13 @@
+# OS / Python
+.DS_Store
+__MACOSX/
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+# Local evidence and deployment state
+evidence/
+.aws-sam/
+*.tfstate
+*.tfstate.*
+.terraform/
